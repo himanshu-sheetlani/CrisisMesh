@@ -6,7 +6,7 @@ import {
   addDoc,
   deleteDoc,
 } from "firebase/firestore";
-import { db } from "../../firebase";
+import { db } from "../utils/firebase";
 
 export const deleteSignalDoc = async (docRef) => {
   try {
@@ -34,47 +34,65 @@ export const listenForOffers = (callback) => {
 };
 
 // -------- ANSWER --------
-export const publishAnswer = async (peerId, answer) => {
-  const answerRef = doc(db, "meshRooms", "default-room", "answers", peerId);
-  await setDoc(answerRef, { answer, createdAt: Date.now() });
+// -------- ANSWER --------
+export const publishAnswer = async (targetPeerId, answer, myPeerId) => {
+  // Write to the Target's answer doc (Simple signaling: 1 pending answer at a time per user)
+  const answerRef = doc(db, "meshRooms", "default-room", "answers", targetPeerId);
+  // Include 'from' so they know which PC to verify
+  await setDoc(answerRef, { answer, from: myPeerId, createdAt: Date.now() });
 };
 
-export const listenForAnswer = (peerId, callback) => {
-  const answerRef = doc(db, "meshRooms", "default-room", "answers", peerId);
+export const listenForAnswer = (myPeerId, callback) => {
+  // In this model, where everyone publishes their answer to "answers/{theirId}",
+  // I need to watch ALL answers and see if they are for ME?
+  // Current logic: doc(db, ..., "answers", peerId).
+  // This listener only watched ONE specific doc: `myPeerId`. 
+  // This implies the protocol is: "Write answer to answers/{TargetID}".
+  // So if I answer YOU, I write to answers/{YourID}.
+  // IF that is the case, `publishAnswer` needs to take targetPeerId.
+  // Re-reading original `publishAnswer`: taking `peerId`.
+  
+  // Let's assume the protocol is: Write answer to answers/{TargetID}.
+  // Then I just listen to answers/{MyID}.
+  // AND the doc should contain who sent it.
+  
+  const answerRef = doc(db, "meshRooms", "default-room", "answers", myPeerId);
   return onSnapshot(answerRef, (snapshot) => {
     if (snapshot.exists()) {
-      callback(snapshot.data().answer, snapshot.ref);
+      const data = snapshot.data();
+      // callback(answer, ref, fromPeerId)
+      // We expect 'from' field to be added by publishAnswer if strict.
+      // If not present, we can't map it.
+      // Let's rely on adding 'from' to publishAnswer.
+      callback(data.answer, snapshot.ref, data.from);
     }
   });
 };
 
 // -------- ICE --------
-export const sendICECandidate = async (candidate, role) => {
-  const ref = collection(
-    db,
-    "meshRooms",
-    "default-room",
-    role === "host" ? "hostIce" : "clientIce"
-  );
-
+// -------- ICE --------
+export const sendICECandidate = async (targetPeerId, candidate, myPeerId) => {
+  const ref = collection(db, "meshRooms", "default-room", "candidates");
   await addDoc(ref, {
-    candidate: candidate.toJSON(), // ✅ serialize
+    to: targetPeerId,
+    from: myPeerId,
+    candidate: candidate.toJSON(),
     createdAt: Date.now(),
   });
 };
 
-export const listenForICECandidates = (role, callback) => {
-  const ref = collection(
-    db,
-    "meshRooms",
-    "default-room",
-    role === "host" ? "clientIce" : "hostIce"
-  );
-
+export const listenForICECandidates = (myPeerId, callback) => {
+  const ref = collection(db, "meshRooms", "default-room", "candidates");
+  // In a real app, use a query constraint: where("to", "==", myPeerId)
+  // For now, filtering client-side for simplicity if indexing isn't set up
   return onSnapshot(ref, (snapshot) => {
     snapshot.docChanges().forEach((change) => {
-      const data = change.doc.data();
-      callback(new RTCIceCandidate(data.candidate)); // ✅ reconstruct
+      if (change.type === "added") {
+        const data = change.doc.data();
+        if (data.to === myPeerId) {
+           callback(data.from, new RTCIceCandidate(data.candidate));
+        }
+      }
     });
   });
 };

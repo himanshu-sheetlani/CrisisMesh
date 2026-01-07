@@ -11,7 +11,13 @@ import {
   onMeshMessage,
   cleanupMesh,
 } from "./mesh/meshManager";
+
 import { MESSAGE_TYPES } from "./mesh/messageTypes";
+import { getLocation } from "./utils/location";
+import { db } from "./utils/firebase";
+import { collection, addDoc } from "firebase/firestore";
+import { getEmergencyProfile } from "./utils/db";
+import { MapPin, Phone, Droplet, Clock } from 'lucide-react';
 
 function App() {
   const [peerId] = useState(() => crypto.randomUUID());
@@ -97,20 +103,50 @@ function App() {
     setInstallPromptEvent(null);
   };
 
-  const handleSOSTrigger = () => {
+  const handleSOSTrigger = async () => {
+    // 1. Get Location (GPS or Fallback)
+    const location = await getLocation();
+    
+    // 2. Get Profile
+    const profile = await getEmergencyProfile() || {};
+
+    // 3. Construct Strict SOS Object
     const sosMessage = {
+      id: crypto.randomUUID(),
       type: MESSAGE_TYPES.SOS,
-      from: peerId,
-      timestamp: Date.now(),
-      payload: {
-        message: "Emergency SOS triggered",
+      sender: {
+        peerId,
+        name: profile.name || "Unknown User",
+        phone: profile.emergencyContact || "N/A",
+        bloodGroup: profile.bloodGroup || "Unknown",
       },
+      location,
+      timestamp: Date.now(),
+      ttl: 3,
+      status: "ACTIVE",
     };
 
-    // Broadcast over real mesh
+    console.log("🚨 TRIGGERING SOS:", sosMessage);
+
+    // 4. Broadcast over real mesh
     sendMeshMessage(sosMessage);
 
+    // 5. Update local UI
     setMessages((prev) => [...prev, sosMessage]);
+
+    // 6. Log to Firestore (Fire & Forget)
+    if (db) {
+      try {
+        await addDoc(collection(db, "sos_events"), {
+          sender: sosMessage.sender,
+          location: sosMessage.location,
+          timestamp: sosMessage.timestamp,
+          status: sosMessage.status,
+        });
+      } catch (e) {
+        console.error("🔥 Firestore sync failed:", e);
+      }
+    }
   };
 
   const displayStatus =
@@ -176,14 +212,75 @@ function App() {
       <EmergencyProfile />
 
       <div className="mt-6 px-4">
-        <h3 className="text-sm text-gray-300 mb-2">Mesh Messages</h3>
-        <ul className="text-xs text-gray-400 space-y-1">
+        <h3 className="text-sm text-gray-300 mb-2 font-medium tracking-wider uppercase">Live Alerts</h3>
+        <div className="space-y-3">
+          {messages.length === 0 && (
+            <p className="text-gray-500 text-xs italic">No active alerts via mesh...</p>
+          )}
           {messages.map((m, i) => (
-            <li key={i}>
-              [{m.type}] from {m.from}
-            </li>
+            <div key={m.id || i} className="bg-gray-800/80 border border-red-500/30 rounded-lg p-3 shadow-lg relative overflow-hidden">
+               {/* SOS Type Indicator */}
+               <div className="absolute top-0 right-0 bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase rounded-bl-lg">
+                 {m.type}
+               </div>
+
+               {/* Header: Sender Name */}
+               <div className="flex items-center gap-2 mb-2">
+                 <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-lg">
+                   🚨
+                 </div>
+                 <div>
+                   <h4 className="text-sm font-bold text-white leading-tight">
+                     {m.sender?.name || "Unknown User"}
+                   </h4>
+                   <p className="text-[10px] text-gray-400 font-mono">
+                     {m.id?.slice(0,8)}...
+                   </p>
+                 </div>
+               </div>
+
+               {/* Details Grid */}
+               <div className="grid grid-cols-2 gap-2 text-xs text-gray-300">
+                  {/* Location */}
+                  <div className="flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-red-400" />
+                    <span>
+                      {m.location ? (
+                        <>
+                         {m.location.lat.toFixed(4)}, {m.location.lng.toFixed(4)}
+                         <span className="text-[9px] text-gray-500 ml-1">
+                           ({m.location.source})
+                         </span>
+                        </>
+                      ) : "Locating..."}
+                    </span>
+                  </div>
+
+                  {/* Blood Group */}
+                  <div className="flex items-center gap-1.5">
+                    <Droplet className="w-3.5 h-3.5 text-red-400" />
+                    <span className="font-semibold text-white">
+                      Blood: {m.sender?.bloodGroup || "?"}
+                    </span>
+                  </div>
+
+                  {/* Phone */}
+                  <div className="flex items-center gap-1.5 col-span-2 bg-gray-900/50 p-1.5 rounded">
+                    <Phone className="w-3.5 h-3.5 text-green-400" />
+                    <span className="font-mono text-green-400 tracking-wide">
+                      {m.sender?.phone || "No Contact"}
+                    </span>
+                  </div>
+
+                  {/* Time */}
+                  <div className="flex items-center gap-1.5 col-span-2 text-[10px] text-gray-500 mt-1">
+                     <Clock className="w-3 h-3" />
+                     {new Date(m.timestamp).toLocaleTimeString()} · TTL: {m.ttl}
+                  </div>
+               </div>
+            </div>
           ))}
-        </ul>
+        </div>
       </div>
     </Layout>
   );
