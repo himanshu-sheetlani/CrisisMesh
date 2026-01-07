@@ -1,0 +1,19 @@
+{
+  "name": "CrisisMesh",
+  "short_name": "CrisisMesh",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0ea5e9",
+  "description": "Peer-to-peer mesh SOS alerts and status sharing.",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
