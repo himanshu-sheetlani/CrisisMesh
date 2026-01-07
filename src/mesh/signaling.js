@@ -5,6 +5,8 @@ import {
   onSnapshot,
   addDoc,
   deleteDoc,
+  query,
+  where,
 } from "firebase/firestore";
 import { db } from "../utils/firebase";
 
@@ -71,6 +73,7 @@ export const listenForAnswer = (myPeerId, callback) => {
 
 // -------- ICE --------
 // -------- ICE --------
+// -------- ICE --------
 export const sendICECandidate = async (targetPeerId, candidate, myPeerId) => {
   const ref = collection(db, "meshRooms", "default-room", "candidates");
   await addDoc(ref, {
@@ -83,12 +86,20 @@ export const sendICECandidate = async (targetPeerId, candidate, myPeerId) => {
 
 export const listenForICECandidates = (myPeerId, callback) => {
   const ref = collection(db, "meshRooms", "default-room", "candidates");
-  // In a real app, use a query constraint: where("to", "==", myPeerId)
-  // For now, filtering client-side for simplicity if indexing isn't set up
-  return onSnapshot(ref, (snapshot) => {
+  // 🚀 OPTIMIZATION: Filter server-side to valid, relevant candidates
+  // Requires composite index on (to, createdAt)? Simple 'to' index is auto-created.
+  const q = query(
+      ref, 
+      where("to", "==", myPeerId),
+      // Optional: limit to recent? or rely on cleanup.
+      // We will assume 'to' filtering cuts 99% of traffic.
+  );
+
+  return onSnapshot(q, (snapshot) => {
     snapshot.docChanges().forEach((change) => {
       if (change.type === "added") {
         const data = change.doc.data();
+        // Double check client side just in case
         if (data.to === myPeerId) {
            callback(data.from, new RTCIceCandidate(data.candidate));
         }

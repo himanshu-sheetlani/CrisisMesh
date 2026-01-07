@@ -49,7 +49,7 @@ const createPeerConnection = (remotePeerId) => {
 
 // HELPER: Setup DC handlers
 const setupDataChannel = (dc, remotePeerId) => {
-  dc.onopen = () => {
+  const onOpen = () => {
     console.log(`🟢 DataChannel OPEN for ${remotePeerId}`);
     // Update the DC in the map if it was null (e.g. if we created the PC)
     const entry = peerConnections.get(remotePeerId);
@@ -57,6 +57,12 @@ const setupDataChannel = (dc, remotePeerId) => {
     
     window.dispatchEvent(new Event("mesh-connected"));
   };
+
+  if (dc.readyState === "open") {
+      onOpen();
+  } else {
+      dc.onopen = onOpen;
+  }
 
   dc.onclose = () => {
     console.log(`🔴 DataChannel CLOSED for ${remotePeerId}`);
@@ -87,11 +93,14 @@ const handleIncomingMessage = (msg) => {
 };
 
 const broadcast = (msg) => {
+  let count = 0;
   for (const { dc } of peerConnections.values()) {
     if (dc?.readyState === "open") {
       dc.send(JSON.stringify(msg));
+      count++;
     }
   }
+  console.log(`[MESH] Broadcasted message ${msg.id} to ${count} peers.`);
 };
 
 export const initMesh = async (peerId) => {
@@ -100,6 +109,15 @@ export const initMesh = async (peerId) => {
   myPeerId = peerId;
 
   console.log(`[MESH] Init NODE ${peerId}`);
+
+  // 🛠️ DEBUG: Periodic status check
+  setInterval(() => {
+     const peers = Array.from(peerConnections.keys());
+     console.log(`[MESH STATUS] Connected to ${peers.length} peers:`, peers);
+     peerConnections.forEach((val, key) => {
+         console.log(`   - ${key}: PC=${val.pc.connectionState}, DC=${val.dc?.readyState}`);
+     });
+  }, 10000);
 
   // ================= ICE RECEIVE =================
   unsubscribers.push(
@@ -129,6 +147,18 @@ export const initMesh = async (peerId) => {
 
       if (remoteSessionId && remoteSessionId === sessionId) return;
       if (!offer) return;
+
+      // 🛑 LOOP FIX & SELF-HEALING
+      if (peerConnections.has(remotePeerId)) {
+          const existing = peerConnections.get(remotePeerId);
+          // If connection is healthy (or setting up), skip this new offer
+          if (existing.pc.connectionState === 'connected' || existing.pc.connectionState === 'connecting') {
+              console.log(`[MESH] Already connected to ${remotePeerId}. Ignoring new offer.`);
+              return;
+          }
+          console.warn(`[MESH] Found dead connection for ${remotePeerId}. Overwriting with new offer.`);
+          // If dead, we allow the code to proceed and overwrite
+      }
 
       // 🧩 STEP 4 — OFFER HANDLING
       let entry = peerConnections.get(remotePeerId);
@@ -175,18 +205,51 @@ export const initMesh = async (peerId) => {
           return;
       }
 
+      console.log("📩 Received answer from", fromPeerId);
+
+      // Check if this answer is for our Public "Doorbell" PC
+      if (publicPC && publicPC.signalingState === "have-local-offer") {
+          console.log("🔔 Answer matched PUBLIC offer. Adopting PC for:", fromPeerId);
+          
+          try {
+              await publicPC.setRemoteDescription(answer);
+              
+              // 1. Move Validated PC to Map
+              // IMPORTNAT: Bind the DC we created!
+              setupDataChannel(publicDC, fromPeerId);
+              
+              peerConnections.set(fromPeerId, { pc: publicPC, dc: publicDC });
+              
+              // 2. Setup ICE forwarding for this specific peer now that we know them
+              publicPC.onicecandidate = (e) => {
+                  if (e.candidate) sendICECandidate(fromPeerId, e.candidate, myPeerId);
+              };
+
+              // 3. Clear Public Slot & Rotate
+              publicPC = null;
+              publicDC = null;
+              await deleteSignalDoc(docRef);
+              
+              // 4. Create NEW Public Offer immediately to keep doorbell ringing
+              createPublicOffer();
+              
+              return;
+          } catch (err) {
+              console.error("Failed to adopt public PC:", err);
+          }
+      }
+
+      // Existing targeted logic (if we ever support targeted initiating)
       const entry = peerConnections.get(fromPeerId);
       if (entry?.pc && entry.pc.signalingState === "have-local-offer") {
-          console.log("📩 Received answer from", fromPeerId);
           try {
             await entry.pc.setRemoteDescription(answer);
-            // Cleanup answer doc
             await deleteSignalDoc(docRef);
           } catch(err) {
             console.error("Failed to set remote answer:", err);
           }
       } else {
-         console.warn("Ignored answer from", fromPeerId, "- No PC or wrong state:", entry?.pc?.signalingState);
+         console.warn("Ignored answer from", fromPeerId, "- No matching PC found.");
       }
     })
   );
@@ -207,35 +270,44 @@ export const initMesh = async (peerId) => {
   broadcastOffer();
 };
 
+// 🧩 PUBLIC OFFER LOGIC (The "Doorbell")
+// We maintain ONE public offer so new peers can "call" us.
+// When someone answers it, we "adopt" that PC into the map and create a NEW public offer.
+let publicPC = null;     // The RTCPeerConnection
+let publicDC = null;     // The DataChannel created by us (offerer)
+
+const createPublicOffer = async () => {
+    console.log("[MESH] Creating Public Offer (Doorbell)...");
+    
+    // 1. Create fresh PC
+    const pc = new RTCPeerConnection(ICE_CONFIG);
+    publicPC = pc;
+    
+    // 2. Setup DataChannel (we are the offerer)
+    const dc = pc.createDataChannel("mesh");
+    publicDC = dc; // Save it!
+    
+    // 3. Setup ICE for Public PC
+    pc.onicecandidate = (e) => {
+        if (e.candidate) {
+           // We can't send targeted ICE yet. Waiting for adoption.
+        }
+    };
+
+    // 4. Create Offer
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    
+    // 5. Publish to "offers/{myPeerId}"
+    await publishOffer(myPeerId, {
+        sdp: offer,
+        sessionId,
+        createdAt: Date.now()
+    });
+};
+
 const broadcastOffer = async () => {
-    // This uses the "Broadcast Offer" mechanism (one offer for everyone)
-    // As noted, this limits us because we can't bond the same LocalOffer to multiple RemotePeers easily.
-    // BUT the user's Step 4 implies handling "Incoming Offer".
-    // If EVERYONE broadcasts an offer, then everyone will see everyone else's offer.
-    // If A sees B's offer -> A creates PC for B -> A answers B.
-    // Connection established (A=Answerer, B=Offerer).
-    // This creates a fully connected mesh if everyone publishes.
-    
-    // HOWEVER, to support multiple answers to ONE offer (B->A, C->A),
-    // A needs to separate them. But A only has one PC if A initiated? 
-    // No, if A publishes ONE offer, A is treating it as a "Public Address".
-    // When B answers, B sends an answer. A needs to create a NEW PC for B using that answer?
-    // You can't setRemoteDesc(answer) on a PC that didn't create the offer (unless doing rollbacks etc).
-    
-    // Best effort: Publish offer.
-    // If this is purely for the "Receive" side verification as per user request:
-    // "Step 4 — OFFER HANDLING (CRITICAL FIX)"
-    // The user really cares about *correctly handling incoming offers*.
-    
-    // I will include the broadcast logic so the system actually runs.
-    
-    const pc = new RTCPeerConnection(ICE_CONFIG); // Temp PC just to generate SDP? No.
-    // If we want to connect to others, we should probably watch a 'users' collection.
-    // But let's stick to the code structure provided.
-    
-    // The previous code had `startOfferIfNeeded` which published an offer.
-    // I'll keep a similar mechanism but it's tricky with the Map.
-    // Let's rely on the incoming offers handling which is the "Correct" part explicitly requested.
+   await createPublicOffer();
 };
 
 export const sendMeshMessage = (msg) => {
