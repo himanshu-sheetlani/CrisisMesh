@@ -10,9 +10,9 @@
   "description": "Peer-to-peer mesh SOS alerts and status sharing.",
   "icons": [
     {
-      "src": "/vite.svg",
+      "src": "/CrisisMesh.png",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

@@ -1,8 +1,12 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import { 
+  getFirestore, 
+  initializeFirestore, 
+  persistentLocalCache, 
+  persistentMultipleTabManager 
+} from "firebase/firestore";
+import { getAuth, GoogleAuthProvider } from "firebase/auth";
 
-// TODO: Replace with real config from environmental variables
-// For now, we use a placeholder or expect the user to fill this in
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -12,20 +16,32 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-// Initialize only if config is present to avoid crashing immediately
 let app;
 let db;
+let auth;
+let googleProvider;
 
 try {
-    if (firebaseConfig.apiKey) {
-      app = initializeApp(firebaseConfig);
-      db = getFirestore(app);
-      console.log("🔥 Firebase initialized");
-    } else {
-        console.warn("Firebase config missing (VITE_* env vars). Firestore features will be disabled.");
-    }
+  if (firebaseConfig.apiKey) {
+    app = initializeApp(firebaseConfig);
+    
+    // ✅ FIX: Explicitly enable offline persistence (Modern v9 Syntax)
+    // This stops the app from re-downloading everything on refresh
+    
+    db = initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager()
+      })
+    });
+
+    auth = getAuth(app);
+    googleProvider = new GoogleAuthProvider();
+    console.log("🔥 Firebase initialized with Offline Persistence");
+  } else {
+    console.warn("Firebase config missing.");
+  }
 } catch (e) {
-    console.error("Firebase initialization failed:", e);
+  console.error("Firebase initialization failed:", e);
 }
 
-export { db };
+export { db, auth, googleProvider };

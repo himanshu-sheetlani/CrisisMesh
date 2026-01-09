@@ -1,5 +1,5 @@
 const CACHE_NAME = "CrisisMesh-cache-v1";
-const OFFLINE_URLS = ["/", "/manifest.webmanifest", "/vite.svg"];
+const OFFLINE_URLS = ["/", "/manifest.webmanifest", "/ChrisisMesh.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

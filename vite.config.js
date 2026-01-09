@@ -10,9 +10,9 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['vite.svg'],
+      includeAssets: ['./public/CrisisMesh.png'],
       manifest: {
-        name: 'Disaster Connection',
+        name: 'CrisisMesh',
         short_name: 'CrisisMesh',
         description: 'Offline-first Emergency Coordination System',
         theme_color: '#242424',
@@ -23,17 +23,23 @@ export default defineConfig({
         },
         icons: [
           {
-            src: 'vite.svg',
+            src: 'CrisisMesh.png',
             sizes: '192x192',
-            type: 'image/svg+xml'
+            type: 'image/png'
           },
           {
-            src: 'vite.svg',
+            src: 'CrisisMesh.png',
             sizes: '512x512',
-            type: 'image/svg+xml'
+            type: 'image/png'
           }
         ]
       }
     })
   ],
+  server: {
+    // Headers removed to allow Google Sign-In redirects
+  },
+  preview: {
+    // Headers removed to allow Google Sign-In redirects
+  },
 })
