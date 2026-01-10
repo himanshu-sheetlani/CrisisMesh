@@ -2,4 +2,5 @@ export const MESSAGE_TYPES = {
   SOS: "SOS",
   PROFILE: "PROFILE",
   PING: "PING",
+  SOS_CANCEL: "SOS_CANCEL",
 };

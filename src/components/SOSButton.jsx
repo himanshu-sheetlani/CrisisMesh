@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import PropTypes from 'prop-types';
 import { sendSOS, cancelSOS } from '../utils/system';
 
-const SOSButton = ({ onTrigger }) => {
+const SOSButton = ({ onTrigger, onCancel }) => {
   const [isPressed, setIsPressed] = useState(false);
   const [countdown, setCountdown] = useState(3);
   const [active, setActive] = useState(false);
@@ -46,10 +46,14 @@ const SOSButton = ({ onTrigger }) => {
   };
 
   const handleReset = () => {
-    // Cancel SOS via system logic
+    // Cancel SOS via prop logic
+    onCancel?.();
+    
+    // Also call system stub if needed, but prop is primary now
     cancelSOS().then(result => {
       console.log('SOS cancelled:', result);
     });
+
     setActive(false);
     setIsPressed(false);
     setCountdown(3);
@@ -119,7 +123,8 @@ const SOSButton = ({ onTrigger }) => {
 };
 
 SOSButton.propTypes = {
-  onTrigger: PropTypes.func
+  onTrigger: PropTypes.func,
+  onCancel: PropTypes.func
 };
 
 export default SOSButton;

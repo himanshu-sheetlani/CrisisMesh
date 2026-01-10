@@ -85,13 +85,23 @@ function Admin() {
     // Listen to real-time SOS events
     const q = query(collection(db, "sos_events"), orderBy("timestamp", "desc"), limit(500));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const points = [];
+        const sosMap = new Map();
+
         snapshot.forEach((doc) => {
             const data = doc.data();
-            if (data.location && data.location.lat && data.location.lng) {
-                points.push({ ...data, lat: data.location.lat, lng: data.location.lng });
+            // Group by sosId. Since query is ordered by timestamp descending,
+            // the first time we see an sosId, it is the LATEST update.
+            if (data.sosId && !sosMap.has(data.sosId)) {
+                sosMap.set(data.sosId, data);
             }
         });
+
+        // Convert Map to array and filter ONLY ACTIVE signals
+        const points = Array.from(sosMap.values())
+            .filter(event => event.status === "ACTIVE")
+            .filter(data => data.location && data.location.lat && data.location.lng) // Safety check
+            .map(data => ({ ...data, lat: data.location.lat, lng: data.location.lng }));
+
         setRawPoints(points);
     }, (error) => {
         console.error("Error fetching SOS events:", error);
