@@ -8,7 +8,7 @@ const Layout = ({ children, status = 'offline' }) => {
     <div className="min-h-screen bg-gray-950 text-gray-100 flex flex-col">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-gray-950/80 backdrop-blur-md border-b border-gray-800">
-        <div className="max-w-md mx-auto px-4 h-16 flex items-center justify-between">
+        <div className="max-w-md md:max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-6 h-6 text-red-500" />
             <h1 className="text-lg font-bold tracking-tight">CrisisMesh</h1>
@@ -18,7 +18,7 @@ const Layout = ({ children, status = 'offline' }) => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-md mx-auto w-full p-4 flex flex-col gap-8 pb-20">
+      <main className="flex-1 max-w-md md:max-w-7xl mx-auto w-full p-4 flex flex-col gap-8 pb-20">
         {children}
       </main>
 

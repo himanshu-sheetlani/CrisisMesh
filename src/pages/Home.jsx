@@ -195,91 +195,97 @@ function Home() {
         </div>
       )}
 
-      <div className="flex flex-col items-center justify-center py-8">
-        <SOSButton onTrigger={handleSOSTrigger} />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+        {/* Left Column: SOS & Status */}
+        <div className="flex flex-col items-center justify-center py-8">
+          <SOSButton onTrigger={handleSOSTrigger} />
 
-        <p className="mt-8 text-center text-gray-400 text-sm max-w-xs">
-          Peer ID: {peerId}
-          <br />
-          Internet: {internetStatus}
-          <br />
-          Mesh: {meshStatus}
-        </p>
-      </div>
+          <p className="mt-8 text-center text-gray-400 text-sm max-w-xs">
+            Peer ID: {peerId}
+            <br />
+            Internet: {internetStatus}
+            <br />
+            Mesh: {meshStatus}
+          </p>
+        </div>
 
-      <div className="w-full h-px bg-gray-800 my-4" />
+        {/* Right Column: Profile & Alerts */}
+        <div className="space-y-6">
+          <EmergencyProfile />
 
-      <EmergencyProfile />
+          <div className="w-full h-px bg-gray-800 my-4 md:hidden" />
 
-      <div className="mt-6 px-4">
-        <h3 className="text-sm text-gray-300 mb-2 font-medium tracking-wider uppercase">Live Alerts</h3>
-        <div className="space-y-3">
-          {messages.length === 0 && (
-            <p className="text-gray-500 text-xs italic">No active alerts via mesh...</p>
-          )}
-          {messages.map((m, i) => (
-            <div key={m.id || i} className="bg-gray-800/80 border border-red-500/30 rounded-lg p-3 shadow-lg relative overflow-hidden">
-               {/* SOS Type Indicator */}
-               <div className="absolute top-0 right-0 bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase rounded-bl-lg">
-                 {m.type}
-               </div>
-
-               {/* Header: Sender Name */}
-               <div className="flex items-center gap-2 mb-2">
-                 <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-lg">
-                   🚨
-                 </div>
-                 <div>
-                   <h4 className="text-sm font-bold text-white leading-tight">
-                     {m.sender?.name || "Unknown User"}
-                   </h4>
-                   <p className="text-[10px] text-gray-400 font-mono">
-                     {m.id?.slice(0,8)}...
-                   </p>
-                 </div>
-               </div>
-
-               {/* Details Grid */}
-               <div className="grid grid-cols-2 gap-2 text-xs text-gray-300">
-                  {/* Location */}
-                  <div className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-red-400" />
-                    <span>
-                      {m.location ? (
-                        <>
-                         {m.location.lat.toFixed(4)}, {m.location.lng.toFixed(4)}
-                         <span className="text-[9px] text-gray-500 ml-1">
-                           ({m.location.source})
-                         </span>
-                        </>
-                      ) : "Locating..."}
-                    </span>
-                  </div>
-
-                  {/* Blood Group */}
-                  <div className="flex items-center gap-1.5">
-                    <Droplet className="w-3.5 h-3.5 text-red-400" />
-                    <span className="font-semibold text-white">
-                      Blood: {m.sender?.bloodGroup || "?"}
-                    </span>
-                  </div>
-
-                  {/* Phone */}
-                  <div className="flex items-center gap-1.5 col-span-2 bg-gray-900/50 p-1.5 rounded">
-                    <Phone className="w-3.5 h-3.5 text-green-400" />
-                    <span className="font-mono text-green-400 tracking-wide">
-                      {m.sender?.phone || "No Contact"}
-                    </span>
-                  </div>
-
-                  {/* Time */}
-                  <div className="flex items-center gap-1.5 col-span-2 text-[10px] text-gray-500 mt-1">
-                     <Clock className="w-3 h-3" />
-                     {new Date(m.timestamp).toLocaleTimeString()} · TTL: {m.ttl}
-                  </div>
-               </div>
+          <div className="px-4 md:px-0">
+            <h3 className="text-sm text-gray-300 mb-2 font-medium tracking-wider uppercase">Live Alerts</h3>
+            <div className="space-y-3">
+              {messages.length === 0 && (
+                <p className="text-gray-500 text-xs italic">No active alerts via mesh...</p>
+              )}
+              {messages.map((m, i) => (
+                <div key={m.id || i} className="bg-gray-800/80 border border-red-500/30 rounded-lg p-3 shadow-lg relative overflow-hidden">
+                   {/* SOS Type Indicator */}
+                   <div className="absolute top-0 right-0 bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase rounded-bl-lg">
+                     {m.type}
+                   </div>
+ 
+                   {/* Header: Sender Name */}
+                   <div className="flex items-center gap-2 mb-2">
+                     <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-lg">
+                       🚨
+                     </div>
+                     <div>
+                       <h4 className="text-sm font-bold text-white leading-tight">
+                         {m.sender?.name || "Unknown User"}
+                       </h4>
+                       <p className="text-[10px] text-gray-400 font-mono">
+                         {m.id?.slice(0,8)}...
+                       </p>
+                     </div>
+                   </div>
+ 
+                   {/* Details Grid */}
+                   <div className="grid grid-cols-2 gap-2 text-xs text-gray-300">
+                      {/* Location */}
+                      <div className="flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-red-400" />
+                        <span>
+                          {m.location ? (
+                            <>
+                             {m.location.lat.toFixed(4)}, {m.location.lng.toFixed(4)}
+                             <span className="text-[9px] text-gray-500 ml-1">
+                               ({m.location.source})
+                             </span>
+                            </>
+                          ) : "Locating..."}
+                        </span>
+                      </div>
+ 
+                      {/* Blood Group */}
+                      <div className="flex items-center gap-1.5">
+                        <Droplet className="w-3.5 h-3.5 text-red-400" />
+                        <span className="font-semibold text-white">
+                          Blood: {m.sender?.bloodGroup || "?"}
+                        </span>
+                      </div>
+ 
+                      {/* Phone */}
+                      <div className="flex items-center gap-1.5 col-span-2 bg-gray-900/50 p-1.5 rounded">
+                        <Phone className="w-3.5 h-3.5 text-green-400" />
+                        <span className="font-mono text-green-400 tracking-wide">
+                          {m.sender?.phone || "No Contact"}
+                        </span>
+                      </div>
+ 
+                      {/* Time */}
+                      <div className="flex items-center gap-1.5 col-span-2 text-[10px] text-gray-500 mt-1">
+                         <Clock className="w-3 h-3" />
+                         {new Date(m.timestamp).toLocaleTimeString()} · TTL: {m.ttl}
+                      </div>
+                   </div>
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
       </div>
     </Layout>

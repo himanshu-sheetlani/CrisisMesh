@@ -67,6 +67,7 @@ function Admin() {
   const [user, setUser] = useState(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [rawPoints, setRawPoints] = useState([]);
+  const [selectedSOS, setSelectedSOS] = useState(null);
 
   useEffect(() => {
      const unsubscribe = auth.onAuthStateChanged((u) => {
@@ -88,7 +89,7 @@ function Admin() {
         snapshot.forEach((doc) => {
             const data = doc.data();
             if (data.location && data.location.lat && data.location.lng) {
-                points.push({ lat: data.location.lat, lng: data.location.lng });
+                points.push({ ...data, lat: data.location.lat, lng: data.location.lng });
             }
         });
         setRawPoints(points);
@@ -162,24 +163,86 @@ function Admin() {
                 <CircleMarker 
                     key={index}
                     center={[point.lat, point.lng]}
-                    radius={5}
+                    radius={selectedSOS === point ? 8 : 5}
                     pathOptions={{ 
-                        color: '#ff0000', 
+                        color: selectedSOS === point ? '#ffffff' : '#ff0000', 
                         fillColor: '#ff0000', 
                         fillOpacity: 0.7, 
-                        weight: 1 
+                        weight: selectedSOS === point ? 2 : 1 
+                    }}
+                    eventHandlers={{
+                        click: () => {
+                            console.log("Selected SOS:", point);
+                            setSelectedSOS(point);
+                        }
                     }}
                 >
                     <Popup>
-                        <div className="text-gray-900">
-                            <strong>SOS Signal</strong><br/>
-                            Lat: {point.lat.toFixed(4)}<br/>
-                            Lng: {point.lng.toFixed(4)}
+                        <div className="text-gray-900 min-w-[150px]">
+                            <strong>{point.sender?.name || "Unknown"}</strong><br/>
+                            <span className="text-xs text-gray-500">{new Date(point.timestamp).toLocaleString()}</span>
                         </div>
                     </Popup>
                 </CircleMarker>
             ))}
           </MapContainer>
+
+          {/* Sidebar for Detailed View */}
+          <div className={`absolute top-0 right-0 h-full w-80 bg-gray-900/95 backdrop-blur-xl border-l border-gray-800 transform transition-transform duration-300 ease-in-out z-[2000] p-6 text-white overflow-y-auto ${selectedSOS ? 'translate-x-0' : 'translate-x-full'}`}>
+            <button 
+                onClick={() => setSelectedSOS(null)}
+                className="absolute top-4 right-4 text-gray-400 hover:text-white"
+            >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+
+            {selectedSOS ? (
+                <div className="space-y-6 mt-8">
+                    <div>
+                        <h2 className="text-2xl font-bold bg-gradient-to-r from-red-500 to-orange-500 bg-clip-text text-transparent">SOS Signal</h2>
+                        <p className="text-sm text-gray-400 font-mono mt-1">{selectedSOS.id}</p>
+                    </div>
+
+                    <div className="bg-gray-800/50 p-4 rounded-xl border border-gray-700 space-y-3">
+                        <div>
+                            <p className="text-xs text-gray-400 uppercase tracking-widest">SENDER</p>
+                            <p className="text-lg font-bold">{selectedSOS.sender?.name || "Unknown"}</p>
+                        </div>
+                        <div>
+                            <p className="text-xs text-gray-400 uppercase tracking-widest">CONTACT</p>
+                            <p className="font-mono text-green-400">{selectedSOS.sender?.phone || "N/A"}</p>
+                        </div>
+                        <div>
+                            <p className="text-xs text-gray-400 uppercase tracking-widest">BLOOD GROUP</p>
+                            <p className="text-red-400 font-bold">{selectedSOS.sender?.bloodGroup || "Unknown"}</p>
+                        </div>
+                    </div>
+
+                     <div className="bg-gray-800/50 p-4 rounded-xl border border-gray-700 space-y-3">
+                        <div>
+                            <p className="text-xs text-gray-400 uppercase tracking-widest">LOCATION</p>
+                            <p className="font-mono text-sm">{selectedSOS.lat.toFixed(6)}, {selectedSOS.lng.toFixed(6)}</p>
+                            <p className="text-xs text-gray-500 mt-1">Source: {selectedSOS.location?.source || "Unknown"}</p>
+                        </div>
+                        <div>
+                            <p className="text-xs text-gray-400 uppercase tracking-widest">TIME</p>
+                            <p className="text-sm">{new Date(selectedSOS.timestamp).toLocaleString()}</p>
+                        </div>
+                     </div>
+
+                     <button 
+                        className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition shadow-lg shadow-red-900/20"
+                        onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${selectedSOS.lat},${selectedSOS.lng}`, '_blank')}
+                     >
+                        Open in Google Maps
+                     </button>
+                </div>
+            ) : (
+                <div className="flex items-center justify-center h-full text-gray-500">
+                    Select a marker
+                </div>
+            )}
+          </div>
 
           {/* Overlay UI */}
           <div className="absolute top-4 left-4 z-[1000] pointer-events-none">
