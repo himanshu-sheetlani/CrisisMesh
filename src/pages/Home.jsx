@@ -151,10 +151,10 @@ function Home() {
 
   const displayStatus =
     meshStatus === "connected"
-      ? "Mesh Connected"
+      ? "connected"
       : internetStatus === "online"
-      ? "Connecting"
-      : "Offline";
+      ? "connecting"
+      : "offline";
 
   return (
     <Layout status={displayStatus}>
@@ -251,10 +251,18 @@ function Home() {
                         <span>
                           {m.location ? (
                             <>
-                             {m.location.lat.toFixed(4)}, {m.location.lng.toFixed(4)}
-                             <span className="text-[9px] text-gray-500 ml-1">
-                               ({m.location.source})
-                             </span>
+                              <a 
+                                href={`https://www.google.com/maps/search/?api=1&query=${m.location.lat},${m.location.lng}`}
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="hover:text-red-300 hover:underline transition-colors block sm:inline"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {m.location.lat.toFixed(4)}, {m.location.lng.toFixed(4)}
+                              </a>
+                              <span className="text-[9px] text-gray-500 ml-1">
+                                ({m.location.source})
+                              </span>
                             </>
                           ) : "Locating..."}
                         </span>

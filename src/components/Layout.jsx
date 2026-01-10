@@ -1,6 +1,5 @@
 import React from 'react';
 import StatusIndicator from './StatusIndicator';
-import { ShieldAlert } from 'lucide-react';
 import PropTypes from 'prop-types';
 
 const Layout = ({ children, status = 'offline' }) => {
@@ -10,7 +9,7 @@ const Layout = ({ children, status = 'offline' }) => {
       <header className="sticky top-0 z-50 bg-gray-950/80 backdrop-blur-md border-b border-gray-800">
         <div className="max-w-md md:max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="w-6 h-6 text-red-500" />
+            <img src="/CrisisMesh.png" alt="Logo" className="h-10 w-auto object-contain" />
             <h1 className="text-lg font-bold tracking-tight">CrisisMesh</h1>
           </div>
           <StatusIndicator status={status} />

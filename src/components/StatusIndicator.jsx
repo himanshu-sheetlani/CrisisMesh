@@ -17,13 +17,22 @@ const StatusIndicator = ({ status }) => {
           border: 'border-green-500/20'
         };
       case 'syncing':
+      case 'connecting': // Handle 'connecting' from Home.jsx
         return {
           icon: RefreshCw,
-          text: 'Syncing...',
+          text: status === 'connecting' ? 'Connecting...' : 'Syncing...',
           color: 'text-blue-500',
           bg: 'bg-blue-500/10',
           border: 'border-blue-500/20',
           animate: 'animate-spin'
+        };
+      case 'online':
+        return {
+            icon: Wifi,
+            text: 'Online',
+            color: 'text-sky-500',
+            bg: 'bg-sky-500/10',
+            border: 'border-sky-500/20'
         };
       case 'offline':
       default:
@@ -55,7 +64,7 @@ const StatusIndicator = ({ status }) => {
 };
 
 StatusIndicator.propTypes = {
-  status: PropTypes.oneOf(['offline', 'connected', 'syncing'])
+  status: PropTypes.oneOf(['offline', 'connected', 'syncing', 'connecting', 'online'])
 };
 
 export default StatusIndicator;
